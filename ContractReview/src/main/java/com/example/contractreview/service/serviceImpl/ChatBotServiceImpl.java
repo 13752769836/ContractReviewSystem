@@ -17,11 +17,12 @@ import com.example.contractreview.model.vo.ChatbotConversationVO;
 import com.example.contractreview.model.vo.ChatbotMessageVO;
 import com.example.contractreview.model.vo.ChatbotReplyVO;
 import com.example.contractreview.service.ChatBotService;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.TokenUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -41,6 +42,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -58,9 +60,10 @@ public class ChatBotServiceImpl implements ChatBotService {
      * 流式发送消息
      */
     @Override
-    public StreamingResponseBody streamMessage(String authorization, ChatbotCreateDTO chatbotCreateDTO) {
+    public StreamingResponseBody streamMessage(ChatbotCreateDTO chatbotCreateDTO) {
         String content = chatbotCreateDTO.getContent();
         Integer conversationId = chatbotCreateDTO.getConversationId();
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         deleteCach(userId, conversationId);
         if (userId == null) {
@@ -168,7 +171,7 @@ public class ChatBotServiceImpl implements ChatBotService {
                                     .content(msg.getContent())
                                     .createTime(msg.getCreatedAt())
                                     .build())
-                            .toList();
+                            .collect(Collectors.toList());
                 }
             } catch (Exception e) {
                 log.warn("缓存数据格式不匹配，尝试从数据库获取: {}", e.getMessage());
@@ -196,7 +199,7 @@ public class ChatBotServiceImpl implements ChatBotService {
                         .content(vo.getContent())
                         .createTime(vo.getCreateTime())
                         .build())
-                .toList();
+                .collect(Collectors.toList());
     }
     
     /**
@@ -233,12 +236,17 @@ public class ChatBotServiceImpl implements ChatBotService {
      * 角色翻译
      */
     private String translateRole(String role) {
-        return switch (role != null ? role.toLowerCase() : "") {
-            case "user" -> "用户";
-            case "assistant" -> "智能客服";
-            case "system" -> "系统";
-            default -> role;
-        };
+        String lowerRole = role != null ? role.toLowerCase() : "";
+        switch (lowerRole) {
+            case "user":
+                return "用户";
+            case "assistant":
+                return "智能客服";
+            case "system":
+                return "系统";
+            default:
+                return role;
+        }
     }
     
     /**
@@ -260,7 +268,8 @@ public class ChatBotServiceImpl implements ChatBotService {
      * 获取对话列表
      */
     @Override
-    public Result<List<ChatbotConversationVO>> getConversations(String authorization) throws JsonProcessingException {
+    public Result<List<ChatbotConversationVO>> getConversations() throws JsonProcessingException {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         String key = UserConstant.CONVERSATION_LIST + userId;
         String cachConversationList = stringRedisTemplate.opsForValue().get(key);
@@ -284,7 +293,8 @@ public class ChatBotServiceImpl implements ChatBotService {
      * 获取对话详情
      */
     @Override
-    public Result<ChatbotReplyVO> getConversationDetail(String authorization, Integer conversationId) throws JsonProcessingException {
+    public Result<ChatbotReplyVO> getConversationDetail(Integer conversationId) throws JsonProcessingException {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         String key = UserConstant.CONVERSATION_DETAIL + conversationId;
         String cachConversationDetail = stringRedisTemplate.opsForValue().get(key);
@@ -311,7 +321,8 @@ public class ChatBotServiceImpl implements ChatBotService {
      * 删除对话
      */
     @Override
-    public Result<String> deleteConversation(String authorization, Integer conversationId) {
+    public Result<String> deleteConversation(Integer conversationId) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         try {
             chatMapper.deleteConversation(conversationId, userId);
@@ -386,7 +397,8 @@ public class ChatBotServiceImpl implements ChatBotService {
      * 重命名对话
      */
     @Override
-    public Result<String> renameConversation(String authorization, Integer conversationId, String name) {
+    public Result<String> renameConversation(Integer conversationId, String name) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         try {
             chatMapper.updateConversationName(userId, conversationId, name);

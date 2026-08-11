@@ -4,6 +4,7 @@ import com.example.contractreview.common.Result;
 import com.example.contractreview.constant.StorageConstant;
 import com.example.contractreview.mapper.SystemConfigMapper;
 import com.example.contractreview.service.SystemConfigService;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.TokenUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +33,8 @@ public class SystemConfigServiceImpl implements SystemConfigService {
 
     // 获取存储路径配置
     @Override
-    public Result<Map<String, String>> getStorageConfig(String authorization) {
+    public Result<Map<String, String>> getStorageConfig() {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         String uploadPath = StorageConstant.UPLOAD_PATH_KEY + userId;
         String reviewPath = StorageConstant.DOWNLOAD_PATH_KEY + userId;
@@ -62,7 +64,8 @@ public class SystemConfigServiceImpl implements SystemConfigService {
 
     // 保存存储路径配置
     @Override
-    public Result<Void> saveStorageConfig(String authorization, Map<String, String> config) {
+    public Result<Void> saveStorageConfig(Map<String, String> config) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         String uploadPath = StorageConstant.UPLOAD_PATH_KEY + userId;
         String reviewPath = StorageConstant.DOWNLOAD_PATH_KEY + userId;
@@ -90,7 +93,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
 
     // 验证路径
     @Override
-    public Result<Boolean> validatePath(String authorization, String path) {
+    public Result<Boolean> validatePath(String path) {
         if (path == null || path.trim().isEmpty()) {
             return Result.error("路径不能为空");
         }

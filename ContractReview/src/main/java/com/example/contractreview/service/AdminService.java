@@ -14,7 +14,7 @@ import com.example.contractreview.enums.UserStatus;
 import com.example.contractreview.model.vo.NoticeVO;
 import com.example.contractreview.model.vo.SelectSystemDocumentListVO;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -37,7 +37,7 @@ public interface AdminService {
     Result<String> deleteUser(Long userId);
 
     // 上传法律文档
-    Result<LawDocument> uploadLawDocument(Integer userId, MultipartFile file, LawUploadDTO dto, String authorization);
+    Result<LawDocument> uploadLawDocument(Integer userId, MultipartFile file, LawUploadDTO dto);
 
     // 获取法律文档列表
     Result<List<LawDocument>> getLawDocumentList() throws JsonProcessingException;
@@ -49,7 +49,7 @@ public interface AdminService {
     Result<LawDocument> getLawDocumentById(Long id);
 
     // 发布公告
-    Result<Notice> publishNotice(String authorization, @Valid NoticePublishDTO noticePublishDTO) throws JsonProcessingException;
+    Result<Notice> publishNotice(@Valid NoticePublishDTO noticePublishDTO) throws JsonProcessingException;
 
     // 获取公告列表
     Result<List<NoticeVO>> getAnnouncementList() throws JsonProcessingException;
@@ -64,7 +64,7 @@ public interface AdminService {
     Result<String> topAnnouncement(Integer id, TopAnnounceDTO topAnnounceDTO);
 
     // 上传系统文档
-    Result<SystemDocument> uploadSystemDocument(String authorization, MultipartFile file, String category, List<String> tags, String description);
+    Result<SystemDocument> uploadSystemDocument(MultipartFile file, String category, List<String> tags, String description);
 
     // 获取系统文档列表
     Result<List<SelectSystemDocumentListVO>> getSystemDocumentList() throws JsonProcessingException;

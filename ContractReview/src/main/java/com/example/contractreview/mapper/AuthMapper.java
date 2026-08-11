@@ -5,8 +5,8 @@ import com.example.contractreview.model.entity.SystemDocument;
 import com.example.contractreview.model.entity.User;
 import com.example.contractreview.enums.UserStatus;
 import io.lettuce.core.dynamic.annotation.Param;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotNull;
+import javax.validation.constraints.Email;
+import javax.validation.constraints.NotNull;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;

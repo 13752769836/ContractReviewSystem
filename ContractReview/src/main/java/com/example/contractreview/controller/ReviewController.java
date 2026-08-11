@@ -47,7 +47,6 @@ public class ReviewController {
     @PostMapping(value = "/start", consumes = "multipart/form-data")
     @Operation(summary = "发起合同审查")
     public Result<Map<String, Object>> startReview(
-            @RequestHeader("Authorization") String authorization,
             @RequestParam("contractId") Integer contractId,
             @RequestParam(value = "file") MultipartFile file,
             @RequestParam(value = "reviewOptions") String reviewOptionsJson) {
@@ -65,7 +64,7 @@ public class ReviewController {
         } else {
             dto.setReviewOptions(new StartReviewDTO.ReviewOptionsDTO(true, true, true, true));
         }
-        return reviewService.startReview(authorization, dto);
+        return reviewService.startReview(dto);
     }
 
     /**
@@ -74,13 +73,10 @@ public class ReviewController {
     @GetMapping("/{reviewId}/progress")
     @Operation(summary = "获取审查进度（SSE）")
     public SseEmitter getReviewProgress(
-            @RequestHeader(value = "Authorization", required = false) String authorization,
             @RequestParam(value = "token", required = false) String tokenParam,
             @PathVariable Integer reviewId) {
         log.info("获取审查进度, reviewId: {}", reviewId);
-        String auth = (authorization != null && !authorization.isEmpty()) ? authorization 
-                      : (tokenParam != null && !tokenParam.isEmpty() ? "Bearer " + tokenParam : "");
-        return reviewService.connectProgress(auth, reviewId);
+        return reviewService.connectProgress(reviewId);
     }
 
     /**
@@ -88,10 +84,9 @@ public class ReviewController {
      */
     @GetMapping("/{reviewId}/result")
     @Operation(summary = "获取审查结果")
-    public Result<ReviewResultVO> getReviewResult(@RequestHeader("Authorization") String authorization,
-                                                  @PathVariable Integer reviewId) {
+    public Result<ReviewResultVO> getReviewResult(@PathVariable Integer reviewId) {
         log.info("获取审查结果, reviewId: {}", reviewId);
-        return reviewService.getReviewResult(authorization, reviewId);
+        return reviewService.getReviewResult(reviewId);
     }
 
     /**
@@ -99,13 +94,12 @@ public class ReviewController {
      */
     @GetMapping("/{reviewId}/risks")
     @Operation(summary = "获取风险列表")
-    public Result<List<RiskItemVO>> getRiskList(@RequestHeader("Authorization") String authorization,
-                                          @PathVariable Integer reviewId,
+    public Result<List<RiskItemVO>> getRiskList(@PathVariable Integer reviewId,
                                           @RequestParam(required = false) String level,
                                           @RequestParam(required = false, defaultValue = "1") Integer page,
                                           @RequestParam(required = false, defaultValue = "10") Integer pageSize) {
         log.info("获取风险列表, reviewId: {}, level: {}", reviewId, level);
-        return reviewService.getRiskList(authorization, reviewId, level, page, pageSize);
+        return reviewService.getRiskList(reviewId, level, page, pageSize);
     }
 
     /**
@@ -113,8 +107,7 @@ public class ReviewController {
      */
     @PostMapping(value = "/{reviewId}/re-review", consumes = "multipart/form-data")
     @Operation(summary = "重新审查")
-    public Result<Map<String, Object>> reReview(@RequestHeader("Authorization") String authorization,
-                                                @PathVariable Integer reviewId,
+    public Result<Map<String, Object>> reReview(@PathVariable Integer reviewId,
                                                 @RequestParam("contractId") Integer contractId,
                                                 @RequestParam(value = "file", required = false) MultipartFile file,
                                                 @RequestParam(value = "reviewOptions", required = false) String reviewOptionsJson) {
@@ -139,7 +132,7 @@ public class ReviewController {
             dto.setReviewOptions(new StartReviewDTO.ReviewOptionsDTO(true, true, true, true));
         }
 
-        return reviewService.reReview(authorization, reviewId, dto);
+        return reviewService.reReview(reviewId, dto);
     }
 
     /**
@@ -147,10 +140,9 @@ public class ReviewController {
      */
     @PostMapping("/{reviewId}/cancel")
     @Operation(summary = "取消审查")
-    public Result<Map<String, Object>> cancelReview(@RequestHeader("Authorization") String authorization,
-                                                    @PathVariable Integer reviewId) {
+    public Result<Map<String, Object>> cancelReview(@PathVariable Integer reviewId) {
         log.info("取消审查, reviewId: {}", reviewId);
-        return reviewService.cancelReview(authorization, reviewId);
+        return reviewService.cancelReview(reviewId);
     }
 
     // ==================== 历史记录相关接口 ====================
@@ -160,8 +152,8 @@ public class ReviewController {
      */
     @GetMapping("/history/stats")
     @Operation(summary = "合同审核历史统计")
-    public Result<ReviewHistoryStatsVO> getContractHistoryStats(@RequestHeader("Authorization") String authorization) {
-        return reviewService.getContractHistoryStats(authorization);
+    public Result<ReviewHistoryStatsVO> getContractHistoryStats() {
+        return reviewService.getContractHistoryStats();
     }
 
     /**
@@ -169,13 +161,12 @@ public class ReviewController {
      */
     @GetMapping("/history")
     @Operation(summary = "获取审查历史列表")
-    public Result<List<ReviewHistoryVO>> getContractHistoryList(@RequestHeader("Authorization") String authorization,
-                                                                @RequestParam(required = false, defaultValue = "1") Integer page,
+    public Result<List<ReviewHistoryVO>> getContractHistoryList(@RequestParam(required = false, defaultValue = "1") Integer page,
                                                                 @RequestParam(required = false, defaultValue = "10") Integer pageSize,
                                                                 @RequestParam(required = false) String keyword,
                                                                 @RequestParam(required = false) LocalDate startDate,
                                                                 @RequestParam(required = false) LocalDate endDate) {
-        return reviewService.getContractHistoryList(authorization, page, pageSize, keyword, startDate, endDate);
+        return reviewService.getContractHistoryList(page, pageSize, keyword, startDate, endDate);
     }
 
     /**
@@ -183,9 +174,8 @@ public class ReviewController {
      */
     @DeleteMapping("/{reviewId}")
     @Operation(summary = "删除审查历史")
-    public Result<String> deleteContractHistory(@RequestHeader("Authorization") String authorization,
-                                                @PathVariable Integer reviewId) {
-        return reviewService.deleteContractHistory(authorization, reviewId);
+    public Result<String> deleteContractHistory(@PathVariable Integer reviewId) {
+        return reviewService.deleteContractHistory(reviewId);
     }
 
     // ==================== 合同审查记录查询接口 ====================
@@ -197,9 +187,8 @@ public class ReviewController {
     @GetMapping("/contract/{contractId}/latest")
     @Operation(summary = "获取合同最新审查记录")
     public Result<LatestReviewVO> getLatestReviewByContractId(
-            @RequestHeader("Authorization") String authorization,
             @PathVariable Integer contractId) {
-        return reviewService.getLatestReviewByContractId(authorization, contractId);
+        return reviewService.getLatestReviewByContractId(contractId);
     }
 
     // ==================== PDF 报告相关接口 ====================
@@ -210,10 +199,9 @@ public class ReviewController {
     @GetMapping("/{reviewId}/report/pdf")
     @Operation(summary = "下载审查报告 PDF")
     public ResponseEntity<Resource> downloadReport(
-            @RequestHeader("Authorization") String authorization,
             @PathVariable Integer reviewId) {
         log.info("下载审查报告 PDF, reviewId: {}", reviewId);
-        return reviewService.generatePdfResponse(reviewId, "attachment; filename=\"" + getContractNameUtils.getContractName(reviewId) + "-审查报告\"", authorization);
+        return reviewService.generatePdfResponse(reviewId, "attachment; filename=\"" + getContractNameUtils.getContractName(reviewId) + "-审查报告\"");
     }
 
     /**
@@ -222,9 +210,8 @@ public class ReviewController {
     @GetMapping("/{reviewId}/report/view")
     @Operation(summary = "在线预览审查报告")
     public Result<ReportPreviewVO> viewReport(
-            @RequestHeader("Authorization") String authorization,
             @PathVariable Integer reviewId) {
         log.info("预览审查报告, reviewId: {}", reviewId);
-        return reviewService.getReportPreview(authorization, reviewId);
+        return reviewService.getReportPreview(reviewId);
     }
 }

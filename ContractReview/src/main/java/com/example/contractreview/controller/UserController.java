@@ -27,9 +27,8 @@ public class UserController {
      */
     @PutMapping("/profile")
     @Operation(summary = "更新用户信息")
-    public Result<String> updateProfile(@RequestHeader("Authorization") String authorization,
-                                        @RequestBody UpdateUserDTO updateUserDTO) {
-        return userService.updateProfile(authorization, updateUserDTO);
+    public Result<String> updateProfile(@RequestBody UpdateUserDTO updateUserDTO) {
+        return userService.updateProfile(updateUserDTO);
     }
 
     /**
@@ -37,9 +36,8 @@ public class UserController {
      */
     @PutMapping("/avatar")
     @Operation(summary = "上传头像")
-    public Result<AvatarVO> uploadAvatar(@RequestHeader("Authorization") String authorization,
-                                         @RequestBody MultipartFile file){
-        return userService.uploadAvatar(authorization, file);
+    public Result<AvatarVO> uploadAvatar(@RequestBody MultipartFile file){
+        return userService.uploadAvatar(file);
     }
 
     /**
@@ -47,8 +45,8 @@ public class UserController {
      */
     @GetMapping("/notification-settings")
     @Operation(summary = "获取通知设置")
-    public Result<GetNotificationSettings> getNotificationSettings(@RequestHeader("Authorization") String authorization) throws JsonProcessingException {
-        return userService.getNotificationSettings(authorization);
+    public Result<GetNotificationSettings> getNotificationSettings() throws JsonProcessingException {
+        return userService.getNotificationSettings();
     }
 
     /**
@@ -56,8 +54,7 @@ public class UserController {
      */
     @PutMapping("/notification-settings")
     @Operation(summary = "更新通知设置")
-    public Result<String> updateNotificationSettings(@RequestHeader("Authorization") String authorization,
-                                                     @RequestBody GetNotificationSettings getNotificationSettings){
-        return userService.updateNotificationSettings(authorization, getNotificationSettings);
+    public Result<String> updateNotificationSettings(@RequestBody GetNotificationSettings getNotificationSettings){
+        return userService.updateNotificationSettings(getNotificationSettings);
     }
 }

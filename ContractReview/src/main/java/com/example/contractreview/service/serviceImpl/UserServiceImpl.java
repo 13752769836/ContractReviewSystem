@@ -9,6 +9,7 @@ import com.example.contractreview.model.vo.AvatarVO;
 import com.example.contractreview.model.vo.GetNotificationSettings;
 import com.example.contractreview.service.UserService;
 import com.example.contractreview.utils.AliyunOSSUtils;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.TokenUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,8 +38,8 @@ public class UserServiceImpl implements UserService {
      * @return 更新结果
      */
     @Override
-    public Result<String> updateProfile(String authorization,
-                                        UpdateUserDTO updateUserDTO) {
+    public Result<String> updateProfile(UpdateUserDTO updateUserDTO) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         log.info("更新用户信息, userId: {}", userId);
         if (userId == null) {
@@ -62,8 +63,8 @@ public class UserServiceImpl implements UserService {
      * @return 头像URL
      */
     @Override
-    public Result<AvatarVO> uploadAvatar(String authorization,
-                                         MultipartFile file) {
+    public Result<AvatarVO> uploadAvatar(MultipartFile file) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
 
         try {
@@ -91,7 +92,8 @@ public class UserServiceImpl implements UserService {
      * @return 通知设置
      */
     @Override
-    public Result<GetNotificationSettings> getNotificationSettings(String authorization) throws JsonProcessingException {
+    public Result<GetNotificationSettings> getNotificationSettings() throws JsonProcessingException {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         String key = UserConstant.USER_NOTIFICATION_SETTINGS + userId;
         String cachNotification = stringRedisTemplate.opsForValue().get(key);
@@ -125,8 +127,8 @@ public class UserServiceImpl implements UserService {
      * @return 更新结果
      */
     @Override
-    public Result<String> updateNotificationSettings(String authorization,
-                                                     GetNotificationSettings notificationSettings) {
+    public Result<String> updateNotificationSettings(GetNotificationSettings notificationSettings) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED, "用户未登录或登录已过期");

@@ -19,22 +19,20 @@ public class SystemConfigController {
 
     @Operation(summary = "获取存储路径配置")
     @GetMapping("/storage")
-    public Result<Map<String, String>> getStorageConfig(@RequestHeader("Authorization") String authorization) {
-        return systemConfigService.getStorageConfig(authorization);
+    public Result<Map<String, String>> getStorageConfig() {
+        return systemConfigService.getStorageConfig();
     }
 
     @Operation(summary = "保存存储路径配置")
     @PostMapping("/storage")
-    public Result<Void> saveStorageConfig(@RequestHeader("Authorization") String authorization,
-                                          @RequestBody Map<String, String> config) {
-        return systemConfigService.saveStorageConfig(authorization, config);
+    public Result<Void> saveStorageConfig(@RequestBody Map<String, String> config) {
+        return systemConfigService.saveStorageConfig(config);
     }
 
     @Operation(summary = "验证路径是否有效")
     @PostMapping("/validate-path")
-    public Result<Boolean> validatePath(@RequestHeader("Authorization") String authorization,
-                                        @RequestBody Map<String, String> params) {
+    public Result<Boolean> validatePath(@RequestBody Map<String, String> params) {
         String path = params.get("path");
-        return systemConfigService.validatePath(authorization, path);
+        return systemConfigService.validatePath(path);
     }
 }

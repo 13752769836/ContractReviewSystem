@@ -8,17 +8,20 @@ import com.example.contractreview.model.vo.fastapi.ReviewResultVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
@@ -29,7 +32,7 @@ import java.util.Map;
 @Component
 public class FastApiClient {
 
-    private final RestClient restClient;
+    private final RestTemplate restTemplate;
     @Getter
     private final FastApiConfig fastApiConfig;
     @Getter
@@ -43,12 +46,7 @@ public class FastApiClient {
         factory.setConnectTimeout(fastApiConfig.getConnectTimeout());
         factory.setReadTimeout(fastApiConfig.getTimeout());
 
-        this.restClient = RestClient.builder()
-                .requestFactory(factory)
-                .baseUrl(fastApiConfig.getFullApiUrl())
-                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
-                .build();
+        this.restTemplate = new RestTemplate(factory);
     }
 
     /**
@@ -74,6 +72,18 @@ public class FastApiClient {
     }
 
     /**
+     * 构建携带认证令牌的请求头
+     */
+    private HttpHeaders buildHeaders(String authorization, MediaType contentType) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.AUTHORIZATION, authorization);
+        if (contentType != null) {
+            headers.setContentType(contentType);
+        }
+        return headers;
+    }
+
+    /**
      * 发起合同审查
      */
     public FastApiResult<Map<String, Object>> startReview(StartReviewDTO dto, String authorization) {
@@ -92,13 +102,15 @@ public class FastApiClient {
                 parts.add("review_options", reviewOptionsJson);
             }
 
-            return restClient.post()
-                    .uri("/review/start")
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(parts)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {});
+            HttpHeaders headers = buildHeaders(authorization, MediaType.MULTIPART_FORM_DATA);
+            HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(parts, headers);
+
+            ResponseEntity<FastApiResult<Map<String, Object>>> response = restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/review/start",
+                    HttpMethod.POST,
+                    entity,
+                    new ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {});
+            return response.getBody();
         } catch (RestClientException e) {
             throw handleFastApiException(e, "发起审查");
         } catch (Exception e) {
@@ -114,11 +126,16 @@ public class FastApiClient {
         try {
             log.info("调用 FastAPI 获取审查进度, reviewId: {}", reviewId);
 
-            return restClient.get()
-                    .uri("/review/{reviewId}/progress", reviewId)
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<FastApiResult<ReviewProgressVO>>() {});
+            HttpHeaders headers = buildHeaders(authorization, null);
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<FastApiResult<ReviewProgressVO>> response = restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/review/{reviewId}/progress",
+                    HttpMethod.GET,
+                    entity,
+                    new ParameterizedTypeReference<FastApiResult<ReviewProgressVO>>() {},
+                    reviewId);
+            return response.getBody();
         } catch (RestClientException e) {
             log.error("调用 FastAPI 获取审查进度失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -130,11 +147,16 @@ public class FastApiClient {
      */
     public FastApiResult<ReviewResultVO> getReviewResult(Integer reviewId, String authorization) {
         try {
-            return restClient.get()
-                    .uri("/review/{reviewId}/result", reviewId)
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<FastApiResult<ReviewResultVO>>() {});
+            HttpHeaders headers = buildHeaders(authorization, null);
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<FastApiResult<ReviewResultVO>> response = restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/review/{reviewId}/result",
+                    HttpMethod.GET,
+                    entity,
+                    new ParameterizedTypeReference<FastApiResult<ReviewResultVO>>() {},
+                    reviewId);
+            return response.getBody();
         } catch (RestClientException e) {
             log.error("调用 FastAPI 获取审查结果失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -148,11 +170,16 @@ public class FastApiClient {
         try {
             log.info("调用 FastAPI 取消审查, reviewId: {}", reviewId);
 
-            return restClient.post()
-                    .uri("/review/{reviewId}/cancel", reviewId)
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {});
+            HttpHeaders headers = buildHeaders(authorization, null);
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<FastApiResult<Map<String, Object>>> response = restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/review/{reviewId}/cancel",
+                    HttpMethod.POST,
+                    entity,
+                    new ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {},
+                    reviewId);
+            return response.getBody();
         } catch (RestClientException e) {
             log.error("调用 FastAPI 取消审查失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -166,11 +193,16 @@ public class FastApiClient {
         try {
             log.info("调用 FastAPI 重新审查, reviewId: {}", reviewId);
 
-            return restClient.post()
-                    .uri("/review/{reviewId}/re-review", reviewId)
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {});
+            HttpHeaders headers = buildHeaders(authorization, null);
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+            ResponseEntity<FastApiResult<Map<String, Object>>> response = restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/review/{reviewId}/re-review",
+                    HttpMethod.POST,
+                    entity,
+                    new ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {},
+                    reviewId);
+            return response.getBody();
         } catch (RestClientException e) {
             log.error("调用 FastAPI 重新审查失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -200,13 +232,15 @@ public class FastApiClient {
                 parts.add("description", description);
             }
 
-            return restClient.post()
-                    .uri("/laws/upload")
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(parts)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {});
+            HttpHeaders headers = buildHeaders(authorization, MediaType.MULTIPART_FORM_DATA);
+            HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(parts, headers);
+
+            ResponseEntity<FastApiResult<Map<String, Object>>> response = restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/laws/upload",
+                    HttpMethod.POST,
+                    entity,
+                    new ParameterizedTypeReference<FastApiResult<Map<String, Object>>>() {});
+            return response.getBody();
         } catch (RestClientException e) {
             log.error("调用 FastAPI 上传法律文档失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -232,13 +266,15 @@ public class FastApiClient {
             parts.add("category", safeCategory);
             parts.add("tags", safeTags);
             parts.add("description", safeDescription);
-            restClient.post()
-                    .uri("/system-docs/upload")
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(parts)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<Void>() {});
+
+            HttpHeaders headers = buildHeaders(authorization, MediaType.MULTIPART_FORM_DATA);
+            HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(parts, headers);
+
+            restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/system-docs/upload",
+                    HttpMethod.POST,
+                    entity,
+                    Void.class);
         } catch (RestClientException e) {
             log.error("调用 FastAPI 上传系统文档失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -270,13 +306,15 @@ public class FastApiClient {
             parts.add("category", safeCategory);
             parts.add("tags", safeTags);
             parts.add("description", safeDescription);
-            restClient.post()
-                    .uri("/system-docs/upload")
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .body(parts)
-                    .retrieve()
-                    .body(new org.springframework.core.ParameterizedTypeReference<Void>() {});
+
+            HttpHeaders headers = buildHeaders(authorization, MediaType.MULTIPART_FORM_DATA);
+            HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(parts, headers);
+
+            restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/system-docs/upload",
+                    HttpMethod.POST,
+                    entity,
+                    Void.class);
             log.info("FastAPI上传系统文档成功, filePath: {}", filePath);
         } catch (RestClientException e) {
             log.error("调用 FastAPI 上传系统文档失败: {}, filePath: {}", e.getMessage(), filePath, e);

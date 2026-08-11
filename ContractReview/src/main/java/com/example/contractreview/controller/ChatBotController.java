@@ -6,11 +6,11 @@ import com.example.contractreview.model.dto.ChatbotRenameDTO;
 import com.example.contractreview.model.vo.ChatbotConversationVO;
 import com.example.contractreview.model.vo.ChatbotReplyVO;
 import com.example.contractreview.service.ChatBotService;
-import com.example.contractreview.utils.TokenUtils;
+import com.example.contractreview.utils.AuthContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -30,7 +30,6 @@ import java.util.List;
 public class ChatBotController {
 
     private final ChatBotService chatBotService;
-    private final TokenUtils tokenUtils;
 
     /**
      * 发送消息
@@ -38,7 +37,6 @@ public class ChatBotController {
     @PostMapping("/messages")
     @Operation(summary = "发送消息")
     public ResponseEntity<StreamingResponseBody> sendMessage(
-            @RequestHeader("Authorization") String authorization,
             @RequestBody ChatbotCreateDTO chatbotCreateDTO,
             HttpServletResponse response) {
         log.info("收到智能客服请求, conversationId: {}", chatbotCreateDTO.getConversationId());
@@ -46,7 +44,7 @@ public class ChatBotController {
         // 设置异步请求超时时间为 5 分钟
         response.setHeader("X-Accel-Buffering", "no");
         
-        StreamingResponseBody stream = chatBotService.streamMessage(authorization, chatbotCreateDTO);
+        StreamingResponseBody stream = chatBotService.streamMessage(chatbotCreateDTO);
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_EVENT_STREAM)
                 .header("Cache-Control", "no-cache")
@@ -60,9 +58,9 @@ public class ChatBotController {
      */
     @GetMapping("/conversations")
     @Operation(summary = "获取对话列表")
-    public Result<List<ChatbotConversationVO>> getConversations(@RequestHeader("Authorization") String authorization) throws JsonProcessingException {
+    public Result<List<ChatbotConversationVO>> getConversations() throws JsonProcessingException {
         log.info("获取对话列表");
-        return chatBotService.getConversations(authorization);
+        return chatBotService.getConversations();
     }
 
     /**
@@ -70,10 +68,9 @@ public class ChatBotController {
      */
     @GetMapping("/conversations/{id}")
     @Operation(summary = "获取对话详情")
-    public Result<ChatbotReplyVO> getConversationDetail(@RequestHeader("Authorization") String authorization,
-                                                        @PathVariable("id") Integer id) throws JsonProcessingException {
+    public Result<ChatbotReplyVO> getConversationDetail(@PathVariable("id") Integer id) throws JsonProcessingException {
         log.info("获取对话详情, id: {}", id);
-        return chatBotService.getConversationDetail(authorization, id);
+        return chatBotService.getConversationDetail(id);
     }
 
     /**
@@ -81,11 +78,10 @@ public class ChatBotController {
      */
     @PutMapping("/conversations/{id}/name")
     @Operation(summary = "重命名对话")
-    public Result<String> renameConversation(@RequestHeader("Authorization") String authorization,
-                                             @RequestBody ChatbotRenameDTO dto,
+    public Result<String> renameConversation(@RequestBody ChatbotRenameDTO dto,
                                              @PathVariable("id") Integer id){
         log.info("重命名对话, id: {}, name: {}", id, dto.getName());
-        return chatBotService.renameConversation(authorization, id, dto.getName());
+        return chatBotService.renameConversation(id, dto.getName());
     }
 
     /**
@@ -93,10 +89,9 @@ public class ChatBotController {
      */
     @DeleteMapping("/conversations/{id}")
     @Operation(summary = "删除对话")
-    public Result<String> deleteConversation(@RequestHeader("Authorization") String authorization,
-                                                     @PathVariable("id") Integer id){
+    public Result<String> deleteConversation(@PathVariable("id") Integer id){
         log.info("删除对话, id: {}", id);
-        return chatBotService.deleteConversation(authorization, id);
+        return chatBotService.deleteConversation(id);
     }
 
     /**
@@ -104,12 +99,11 @@ public class ChatBotController {
      */
     @GetMapping("/conversations/{id}/export")
     @Operation(summary = "导出为EXCEL")
-    public void exportConversation(@RequestHeader("Authorization") String authorization,
-                                   @PathVariable("id") Integer id,
+    public void exportConversation(@PathVariable("id") Integer id,
                                    HttpServletResponse response) {
         log.info("导出为EXCEL, id: {}", id);
         // 获取用户id
-        Integer userId = tokenUtils.getUserId(authorization);
+        Integer userId = AuthContext.getUserId();
         try {
             // 调用service层方法，所有业务逻辑不变
             chatBotService.exportExcel(id, userId, response);

@@ -5,11 +5,17 @@ import com.example.contractreview.config.FastApiConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ClientHttpRequest;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RequestCallback;
+import org.springframework.web.client.ResponseExtractor;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+//import org.springframework.web.util.StreamUtils;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -22,8 +28,8 @@ import java.util.function.Consumer;
 @Component
 public class ChatBotClient {
 
-    private final RestClient restClient;
-    private final RestClient streamingRestClient;
+    private final RestTemplate restTemplate;
+    private final RestTemplate streamingRestTemplate;
     private final FastApiConfig fastApiConfig;
     private final ObjectMapper objectMapper;
 
@@ -35,36 +41,32 @@ public class ChatBotClient {
         factory.setConnectTimeout(fastApiConfig.getConnectTimeout());
         factory.setReadTimeout(fastApiConfig.getTimeout());
 
-        this.restClient = RestClient.builder()
-                .requestFactory(factory)
-                .baseUrl(fastApiConfig.getFullApiUrl())
-                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
-                .build();
+        this.restTemplate = new RestTemplate(factory);
 
         SimpleClientHttpRequestFactory streamingFactory = new SimpleClientHttpRequestFactory();
         streamingFactory.setConnectTimeout(fastApiConfig.getConnectTimeout());
         streamingFactory.setReadTimeout(0);
 
-        this.streamingRestClient = RestClient.builder()
-                .requestFactory(streamingFactory)
-                .baseUrl(fastApiConfig.getFullApiUrl())
-                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN_VALUE)
-                .defaultHeader(HttpHeaders.ACCEPT, MediaType.TEXT_EVENT_STREAM_VALUE)
-                .build();
+        this.streamingRestTemplate = new RestTemplate(streamingFactory);
     }
 
     public String sendMessage(String content, String authorization) {
         try {
             log.info("调用 FastAPI 发送消息, content: {}", content);
-            return restClient.post()
-                    .uri("/chatbot/messages")
-                    .header(HttpHeaders.AUTHORIZATION, authorization)
-                    .contentType(MediaType.TEXT_PLAIN)
-                    .header(HttpHeaders.CONTENT_ENCODING, "UTF-8")
-                    .body(content.getBytes(StandardCharsets.UTF_8))
-                    .retrieve()
-                    .body(String.class);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set(HttpHeaders.AUTHORIZATION, authorization);
+            headers.setContentType(MediaType.TEXT_PLAIN);
+            headers.set(HttpHeaders.CONTENT_ENCODING, "UTF-8");
+
+            org.springframework.http.HttpEntity<byte[]> entity =
+                    new org.springframework.http.HttpEntity<>(content.getBytes(StandardCharsets.UTF_8), headers);
+
+            return restTemplate.exchange(
+                    fastApiConfig.getFullApiUrl() + "/chatbot/messages",
+                    HttpMethod.POST,
+                    entity,
+                    String.class).getBody();
         } catch (RestClientException e) {
             log.error("调用 FastAPI 发送消息失败: {}", e.getMessage(), e);
             throw new RuntimeException("AI 服务调用失败: " + e.getMessage());
@@ -84,44 +86,48 @@ public class ChatBotClient {
             log.warn("消息内容为空，跳过调用");
             return;
         }
-        
+
         StreamingResponseCollector collector = new StreamingResponseCollector();
         StringBuilder rawResponse = new StringBuilder();
 
-        String uri = "/chatbot/messages";
+        String uri = fastApiConfig.getFullApiUrl() + "/chatbot/messages";
         if (conversationId != null) {
             uri += "?conversationId=" + conversationId;
         }
-        
-        try (InputStream responseStream = streamingRestClient.post()
-                .uri(uri)
-                .header(HttpHeaders.AUTHORIZATION, authorization)
-                .contentType(MediaType.TEXT_PLAIN)
-                .header(HttpHeaders.CONTENT_ENCODING, "UTF-8")
-                .body(content.getBytes(StandardCharsets.UTF_8))
-                .retrieve()
-                .body(InputStream.class)) {
-            
+
+        // 请求回调：设置请求头与请求体
+        RequestCallback requestCallback = (ClientHttpRequest request) -> {
+            request.getHeaders().set(HttpHeaders.AUTHORIZATION, authorization);
+            request.getHeaders().setContentType(MediaType.TEXT_PLAIN);
+            request.getHeaders().set(HttpHeaders.CONTENT_ENCODING, "UTF-8");
+//            StreamUtils.copy(content.getBytes(StandardCharsets.UTF_8), request.getBody());
+        };
+
+        // 响应提取器：直接返回响应流，由调用方逐行读取
+        ResponseExtractor<InputStream> responseExtractor = ClientHttpResponse::getBody;
+
+        try (InputStream responseStream = streamingRestTemplate.execute(uri, HttpMethod.POST, requestCallback, responseExtractor)) {
+
             if (responseStream == null) {
                 log.error("FastAPI 返回空响应流");
                 writeSseError(outputStream, "AI 服务返回空响应");
                 return;
             }
-            
+
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(responseStream, StandardCharsets.UTF_8));
             String line;
             boolean hasReceivedData = false;
-            
+
             while ((line = reader.readLine()) != null) {
                 log.debug("收到 SSE 行: {}", line);
                 rawResponse.append(line).append("\n");
-                
+
                 // 检查是否是有效数据行
                 if (line.startsWith("data: ")) {
                     hasReceivedData = true;
                 }
-                
+
                 try {
                     // 写入前端
                     outputStream.write((line + "\n").getBytes(StandardCharsets.UTF_8));
@@ -134,7 +140,7 @@ public class ChatBotClient {
                 // 使用收集器收集完整回复
                 collector.processLine(line);
             }
-            
+
             try {
                 outputStream.flush();
             } catch (Exception flushEx) {
@@ -142,29 +148,29 @@ public class ChatBotClient {
             }
 
             String fullContent = collector.getFullContent();
-            log.info("流式响应收集完成，是否收到数据: {}, 原始响应长度: {}, 解析内容长度: {}", 
+            log.info("流式响应收集完成，是否收到数据: {}, 原始响应长度: {}, 解析内容长度: {}",
                     hasReceivedData, rawResponse.length(), fullContent.length());
-            
+
             if (!hasReceivedData) {
                 log.warn("未收到任何有效 SSE 数据，原始响应: {}", rawResponse.toString());
             }
-            
+
             // 调用完成回调 - 即使前端连接断开也要保存
             if (onComplete != null) {
                 onComplete.accept(fullContent);
             }
-            
+
         } catch (Exception e) {
             log.error("流式调用 FastAPI 失败: {}", e.getMessage(), e);
             log.error("已收集的原始响应: {}", rawResponse.toString());
-            
+
             // 尝试保存已收集的内容
             String partialContent = collector.getFullContent();
             if (!partialContent.isEmpty() && onComplete != null) {
                 log.info("尝试保存部分收集的内容，长度: {}", partialContent.length());
                 onComplete.accept(partialContent);
             }
-            
+
             try {
                 writeSseError(outputStream, "AI 服务流式调用失败: " + e.getMessage());
             } catch (Exception writeEx) {

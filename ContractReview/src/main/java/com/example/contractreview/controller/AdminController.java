@@ -11,13 +11,13 @@ import com.example.contractreview.model.entity.User;
 import com.example.contractreview.model.vo.NoticeVO;
 import com.example.contractreview.model.vo.SelectSystemDocumentListVO;
 import com.example.contractreview.service.AdminService;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.FileTypeUtils;
-import com.example.contractreview.utils.TokenUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -41,7 +41,6 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService adminService;
-    private final TokenUtils tokenUtils;
 
     /**
      * 上传法律文档
@@ -56,9 +55,8 @@ public class AdminController {
             @Parameter(description = "生效日期(yyyy-MM-dd)")
             @RequestParam(required = false) String effectiveDate,
             @Parameter(description = "文档说明")
-            @RequestParam(required = false) String description,
-            @RequestHeader("Authorization") String authorization) {
-        Integer userId = tokenUtils.getUserId(authorization);
+            @RequestParam(required = false) String description) {
+        Integer userId = AuthContext.getUserId();
         if (userId == null) {
             return Result.error(401, "未登录或token已过期");
         }
@@ -70,7 +68,7 @@ public class AdminController {
         }
         dto.setDescription(description);
 
-        return adminService.uploadLawDocument(userId, file, dto, authorization);
+        return adminService.uploadLawDocument(userId, file, dto);
     }
 
     /**
@@ -143,9 +141,8 @@ public class AdminController {
      */
     @PostMapping("/announcement")
     @Operation(summary = "系统公告发布")
-    public Result<Notice> announcement(@RequestHeader("Authorization") String authorization,
-                                       @RequestBody @Valid NoticePublishDTO noticePublishDTO) throws JsonProcessingException {
-        return adminService.publishNotice(authorization, noticePublishDTO);
+    public Result<Notice> announcement(@RequestBody @Valid NoticePublishDTO noticePublishDTO) throws JsonProcessingException {
+        return adminService.publishNotice(noticePublishDTO);
     }
 
     /**
@@ -241,9 +238,8 @@ public class AdminController {
     public Result<SystemDocument> uploadSystemDoc(@RequestParam("file") MultipartFile file,
                                                   @RequestParam("category") String category,
                                                   @RequestParam(required = false) List<String> tags,
-                                                  @RequestParam(required = false) String description,
-                                                  @RequestHeader("Authorization") String authorization){
-        return adminService.uploadSystemDocument(authorization, file, category, tags, description);
+                                                  @RequestParam(required = false) String description){
+        return adminService.uploadSystemDocument(file, category, tags, description);
     }
 
     /**

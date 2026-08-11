@@ -19,6 +19,7 @@ import com.example.contractreview.client.FastApiClient;
 import com.example.contractreview.model.vo.SelectSystemDocumentListVO;
 import com.example.contractreview.service.AdminService;
 import com.example.contractreview.sse.SseEmitterManager;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.FileTypeUtils;
 import com.example.contractreview.utils.GetUserSystemConfigUtils;
 import com.example.contractreview.utils.LawFileParser;
@@ -28,8 +29,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
+import javax.validation.Valid;
+import javax.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -192,12 +193,21 @@ public class AdminServiceImpl implements AdminService {
             return Result.success();
         }
 
-        boolean exists = switch (field) {
-            case "username" -> authMapper.existsByUsernameExcludeId(value, excludeId);
-            case "email" -> authMapper.existsByEmailExcludeId(value, excludeId);
-            case "phone" -> authMapper.existsByPhoneExcludeId(value, excludeId);
-            default -> false;
-        };
+        boolean exists;
+        switch (field) {
+            case "username":
+                exists = authMapper.existsByUsernameExcludeId(value, excludeId);
+                break;
+            case "email":
+                exists = authMapper.existsByEmailExcludeId(value, excludeId);
+                break;
+            case "phone":
+                exists = authMapper.existsByPhoneExcludeId(value, excludeId);
+                break;
+            default:
+                exists = false;
+                break;
+        }
 
         if (exists) {
             return Result.error(errorCode, errorMsg);
@@ -250,7 +260,7 @@ public class AdminServiceImpl implements AdminService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result<LawDocument> uploadLawDocument(Integer userId, MultipartFile file, LawUploadDTO dto, String authorization) {
+    public Result<LawDocument> uploadLawDocument(Integer userId, MultipartFile file, LawUploadDTO dto) {
         // 1. 校验文件
         if (file == null || file.isEmpty()) {
             return Result.error(ResultCode.BAD_REQUEST.getCode(), "文件不能为空");
@@ -283,7 +293,7 @@ public class AdminServiceImpl implements AdminService {
                     documentType,
                     effectiveDateStr,
                     dto.getDescription(),
-                    authorization
+                    AuthContext.getAuthorization()
             );
 
             if (fastApiResult == null || fastApiResult.getCode() != 200) {
@@ -302,7 +312,7 @@ public class AdminServiceImpl implements AdminService {
             // 1. 收集所有法规名称
             List<String> regulationNames = parseResults.stream()
                     .map(r -> r.getLawRegulation().getName())
-                    .toList();
+                    .collect(Collectors.toList());
 
             // 2. 批量查询已存在的法规
             List<LawRegulation> existingRegulations = adminMapper.selectByNames(regulationNames);
@@ -313,7 +323,7 @@ public class AdminServiceImpl implements AdminService {
             List<LawRegulation> newRegulations = parseResults.stream()
                     .map(LawFileParser.ParseResult::getLawRegulation)
                     .filter(r -> !nameToIdMap.containsKey(r.getName()))
-                    .toList();
+                    .collect(Collectors.toList());
 
             // 4. 批量插入新法规
             if (!newRegulations.isEmpty()) {
@@ -527,9 +537,8 @@ public class AdminServiceImpl implements AdminService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result<Notice> publishNotice(String authorization,
-                                        NoticePublishDTO noticePublishDTO) throws JsonProcessingException {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public Result<Notice> publishNotice(NoticePublishDTO noticePublishDTO) throws JsonProcessingException {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户未登录");
         }
@@ -670,11 +679,11 @@ public class AdminServiceImpl implements AdminService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result<SystemDocument> uploadSystemDocument(String authorization,
-                                                       MultipartFile file,
+    public Result<SystemDocument> uploadSystemDocument(MultipartFile file,
                                                        String category,
                                                        List<String> tags,
                                                        String description) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         // 校验文件
         if (file == null || file.isEmpty()) {

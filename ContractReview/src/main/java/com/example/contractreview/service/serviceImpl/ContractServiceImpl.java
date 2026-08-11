@@ -12,12 +12,13 @@ import com.example.contractreview.model.vo.ContractStatsVO;
 import com.example.contractreview.model.vo.ContractVOPackage.UploadResultVO;
 import com.example.contractreview.model.vo.ContractVO;
 import com.example.contractreview.service.ContractService;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.FileTypeUtils;
 import com.example.contractreview.utils.TokenUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
-import jakarta.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -68,13 +69,13 @@ public class ContractServiceImpl implements ContractService {
 
     // 上传合同
     @Override
-    public Result<UploadResultVO> uploadContract(String authorization, MultipartFile file) {
+    public Result<UploadResultVO> uploadContract(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             log.warn("上传合同文件为空");
             return Result.error(ResultCode.FILE_UPLOAD_ERROR.getCode(), "上传文件不能为空");
         }
 
-        Integer userId = tokenUtils.getUserId(authorization);
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户认证信息无效");
         }
@@ -140,12 +141,12 @@ public class ContractServiceImpl implements ContractService {
 
     // 批量上传合同
     @Override
-    public Result<List<UploadResultVO>> batchUploadContracts(String authorization, List<MultipartFile> files) {
+    public Result<List<UploadResultVO>> batchUploadContracts(List<MultipartFile> files) {
         if (files == null || files.isEmpty()) {
             return Result.error(ResultCode.FILE_UPLOAD_ERROR.getCode(), "上传文件列表不能为空");
         }
 
-        Integer userId = tokenUtils.getUserId(authorization);
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户认证信息无效");
         }
@@ -156,7 +157,7 @@ public class ContractServiceImpl implements ContractService {
 
         for (MultipartFile file : files) {
             try {
-                Result<UploadResultVO> result = uploadContract(authorization, file);
+                Result<UploadResultVO> result = uploadContract(file);
                 if (result.isSuccess()) {
                     results.add(result.getData());
                     successCount++;
@@ -178,8 +179,8 @@ public class ContractServiceImpl implements ContractService {
 
     // 获取合同列表
     @Override
-    public Result<List<ContractVO>> getContractList(String authorization, Integer page, Integer pageSize, String keyword) {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public Result<List<ContractVO>> getContractList(Integer page, Integer pageSize, String keyword) {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户认证信息无效");
         }
@@ -221,9 +222,9 @@ public class ContractServiceImpl implements ContractService {
 
     // 删除合同
     @Override
-    public Result<String> deleteContract(String authorization, Long contractId) {
-        Integer userId = tokenUtils.getUserId(authorization);
-        Result<Contract> validateResult = validateContractAccess(authorization, contractId, "删除");
+    public Result<String> deleteContract(Long contractId) {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
+        Result<Contract> validateResult = validateContractAccess(contractId, "删除");
         if (!validateResult.isSuccess()) {
             return Result.error(validateResult.getCode(), validateResult.getMessage());
         }
@@ -256,12 +257,12 @@ public class ContractServiceImpl implements ContractService {
 
     // 批量删除合同
     @Override
-    public Result<String> batchDeleteContracts(String authorization, List<Long> contractIds) {
+    public Result<String> batchDeleteContracts(List<Long> contractIds) {
         if (contractIds == null || contractIds.isEmpty()) {
             return Result.error(ResultCode.PARAM_ERROR.getCode(), "合同ID列表不能为空");
         }
 
-        Integer userId = tokenUtils.getUserId(authorization);
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户认证信息无效");
         }
@@ -271,7 +272,7 @@ public class ContractServiceImpl implements ContractService {
 
         for (Long contractId : contractIds) {
             try {
-                Result<String> result = deleteContract(authorization, contractId);
+                Result<String> result = deleteContract(contractId);
                 if (result.isSuccess()) {
                     successCount++;
                 } else {
@@ -289,8 +290,8 @@ public class ContractServiceImpl implements ContractService {
     /**
      * 验证用户对合同的访问权限
      */
-    private Result<Contract> validateContractAccess(String authorization, Long contractId, String operation) {
-        Integer userId = tokenUtils.getUserId(authorization);
+    private Result<Contract> validateContractAccess(Long contractId, String operation) {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return Result.error(ResultCode.UNAUTHORIZED.getCode(), "用户认证信息无效");
         }
@@ -334,8 +335,8 @@ public class ContractServiceImpl implements ContractService {
 
     // 获取合同统计信息
     @Override
-    public Result<ContractStatsVO> getContractStats(String authorization) {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public Result<ContractStatsVO> getContractStats() {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         String cacheKey = ContractConstant.CONTRACT_STATS_KEY_PREFIX + userId;
         try {
             String cachedStats = stringRedisTemplate.opsForValue().get(cacheKey);
@@ -442,8 +443,8 @@ public class ContractServiceImpl implements ContractService {
 
     // 获取合同统计数据
     @Override
-    public Result<ContractPreviewVO> getContractPreview(String authorization, Long contractId) {
-        Result<Contract> validateResult = validateContractAccess(authorization, contractId, "查看");
+    public Result<ContractPreviewVO> getContractPreview(Long contractId) {
+        Result<Contract> validateResult = validateContractAccess(contractId, "查看");
         if (!validateResult.isSuccess()) {
             return Result.error(validateResult.getCode(), validateResult.getMessage());
         }
@@ -469,8 +470,8 @@ public class ContractServiceImpl implements ContractService {
      * 获取合同文件
      */
     @Override
-    public ResponseEntity<Resource> getContractFile(String authorization, Long contractId, HttpServletRequest request) {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public ResponseEntity<Resource> getContractFile(Long contractId, HttpServletRequest request) {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             log.warn("无法获取用户ID");
             return ResponseEntity.status(401).build();
@@ -513,8 +514,8 @@ public class ContractServiceImpl implements ContractService {
 
     // 下载合同文件
     @Override
-    public ResponseEntity<Resource> downloadContractFile(String authorization, Long contractId, HttpServletRequest request) {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public ResponseEntity<Resource> downloadContractFile(Long contractId, HttpServletRequest request) {
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId == null) {
             return ResponseEntity.status(401).build();
         }

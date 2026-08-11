@@ -19,6 +19,7 @@ import com.example.contractreview.service.AsyncMailService;
 import com.example.contractreview.service.PdfReportService;
 import com.example.contractreview.service.ReviewService;
 import com.example.contractreview.sse.SseEmitterManager;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.GetContractNameUtils;
 import com.example.contractreview.utils.GetUserSystemConfigUtils;
 import com.example.contractreview.utils.TokenUtils;
@@ -76,7 +77,8 @@ public class ReviewServiceImpl implements ReviewService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result<Map<String, Object>> startReview(String authorization, StartReviewDTO dto) {
+    public Result<Map<String, Object>> startReview(StartReviewDTO dto) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         Contract contract = contractMapper.selectById(Long.valueOf(dto.getContractId()));
         if (!ReviewStatus.COMPLETED.getCode().equals(contract.getReviewStatus())) {
@@ -124,7 +126,9 @@ public class ReviewServiceImpl implements ReviewService {
      * 获取审查进度
      */
     @Override
-    public SseEmitter connectProgress(String authorization, Integer reviewId) {
+    public SseEmitter connectProgress(Integer reviewId) {
+        // SSE 轮询在独立线程执行，先取出 authorization 供 lambda 捕获
+        final String authorization = AuthContext.getAuthorization();
         // 获取用户ID，用于注册到SseEmitterManager
         Integer userId = tokenUtils.getUserId(authorization);
         if (userId == null) {
@@ -210,11 +214,13 @@ public class ReviewServiceImpl implements ReviewService {
                         progressScheduler.shutdown();
                     }
                 }
-            } catch (org.springframework.web.context.request.async.AsyncRequestNotUsableException e) {
-                // 客户端断开连接（如用户取消审查），正常关闭
-                log.info("SSE 连接已断开, reviewId: {}, 原因: 客户端取消", reviewId);
-                progressScheduler.shutdown();
-            } catch (org.apache.catalina.connector.ClientAbortException e) {
+            }
+//            catch (org.springframework.web.context.request.async.AsyncRequestNotUsableException e) {
+//                // 客户端断开连接（如用户取消审查），正常关闭
+//                log.info("SSE 连接已断开, reviewId: {}, 原因: 客户端取消", reviewId);
+//                progressScheduler.shutdown();
+//            }
+            catch (org.apache.catalina.connector.ClientAbortException e) {
                 // 客户端中止连接，正常关闭
                 log.info("SSE 连接已断开, reviewId: {}, 原因: 客户端中止", reviewId);
                 progressScheduler.shutdown();
@@ -247,7 +253,8 @@ public class ReviewServiceImpl implements ReviewService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result<ReviewResultVO> getReviewResult(String authorization, Integer reviewId) {
+    public Result<ReviewResultVO> getReviewResult(Integer reviewId) {
+        String authorization = AuthContext.getAuthorization();
         Integer userId = tokenUtils.getUserId(authorization);
         try {
             ReviewResultVO cachedResult = getCachedReviewResult(reviewId);
@@ -296,8 +303,8 @@ public class ReviewServiceImpl implements ReviewService {
     /**
      * 获取风险列表
      */
-    public Result<List<RiskItemVO>> getRiskList(String authorization,
-                                                Integer reviewId,
+    @Override
+    public Result<List<RiskItemVO>> getRiskList(Integer reviewId,
                                                 String level,
                                                 Integer page,
                                                 Integer pageSize) {
@@ -317,7 +324,7 @@ public class ReviewServiceImpl implements ReviewService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Result<Map<String, Object>> reReview(String authorization, Integer reviewId, StartReviewDTO dto) {
+    public Result<Map<String, Object>> reReview(Integer reviewId, StartReviewDTO dto) {
         try {
             String key = ReviewConstant.REVIEW_RESULT_KEY + reviewId;
             stringRedisTemplate.delete(key);
@@ -334,7 +341,7 @@ public class ReviewServiceImpl implements ReviewService {
             reviewMapper.deleteRiskItemsByReviewId(reviewId);
             log.info("删除risk_item数据, reviewId: {}", reviewId);
 
-            FastApiResult<Map<String, Object>> fastApiResult = fastApiClient.startReview(dto, authorization);
+            FastApiResult<Map<String, Object>> fastApiResult = fastApiClient.startReview(dto, AuthContext.getAuthorization());
 
             if (fastApiResult == null || !fastApiResult.isSuccess()) {
                 String errorMsg = fastApiResult != null ? fastApiResult.getMessage() : "AI 服务返回空结果";
@@ -352,9 +359,9 @@ public class ReviewServiceImpl implements ReviewService {
      * 取消审查
      */
     @Override
-    public Result<Map<String, Object>> cancelReview(String authorization, Integer reviewId) {
+    public Result<Map<String, Object>> cancelReview(Integer reviewId) {
         try {
-            FastApiResult<Map<String, Object>> fastApiResult = fastApiClient.cancelReview(reviewId, authorization);
+            FastApiResult<Map<String, Object>> fastApiResult = fastApiClient.cancelReview(reviewId, AuthContext.getAuthorization());
 
             if (fastApiResult == null || !fastApiResult.isSuccess()) {
                 String errorMsg = fastApiResult != null ? fastApiResult.getMessage() : "AI 服务返回空结果";
@@ -375,10 +382,10 @@ public class ReviewServiceImpl implements ReviewService {
      * 获取合同审查历史统计
      */
     @Override
-    public Result<ReviewHistoryStatsVO> getContractHistoryStats(String authorization) {
+    public Result<ReviewHistoryStatsVO> getContractHistoryStats() {
         try {
             // 从 token 中获取用户ID
-            Integer userId = tokenUtils.getUserId(authorization);
+            Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
 
             ReviewHistoryStatsVO stats = reviewMapper.getContractHistoryStats(userId);
             if (stats == null) {
@@ -400,10 +407,10 @@ public class ReviewServiceImpl implements ReviewService {
      * 获取合同审查历史列表
      */
     @Override
-    public Result<List<ReviewHistoryVO>> getContractHistoryList(String authorization, Integer page, Integer pageSize,
+    public Result<List<ReviewHistoryVO>> getContractHistoryList(Integer page, Integer pageSize,
                                                                  String keyword, LocalDate startDate, LocalDate endDate) {
         try {
-            Integer userId = tokenUtils.getUserId(authorization);
+            Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
 
             List<ReviewHistoryVO> list = reviewMapper.getContractHistoryList(userId, keyword, startDate, endDate);
 
@@ -418,9 +425,9 @@ public class ReviewServiceImpl implements ReviewService {
      * 删除合同审查历史
      */
     @Override
-    public Result<String> deleteContractHistory(String authorization, Integer reviewId) {
+    public Result<String> deleteContractHistory(Integer reviewId) {
         try {
-            Integer userId = tokenUtils.getUserId(authorization);
+            Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
             String key = ReviewConstant.REVIEW_RESULT_KEY + reviewId;
             stringRedisTemplate.delete(key);
             contractMapper.resetReviewStatus(Long.valueOf(reviewId));
@@ -440,7 +447,7 @@ public class ReviewServiceImpl implements ReviewService {
     // ==================== 私有方法 ====================
 
     @Transactional(rollbackFor = Exception.class)
-    protected void saveReviewRecord(Integer useId, Integer contractId, Map<String, Object> fastApiData) {
+    public void saveReviewRecord(Integer useId, Integer contractId, Map<String, Object> fastApiData) {
         // FastAPI 返回的字段名可能是 review_id 或 reviewId
         Object reviewIdObj = fastApiData.get("review_id") != null ? fastApiData.get("review_id") : fastApiData.get("reviewId");
         Integer reviewId = Integer.parseInt(reviewIdObj.toString());
@@ -503,10 +510,10 @@ public class ReviewServiceImpl implements ReviewService {
      * 生成 PDF 响应
      */
     @Override
-    public ResponseEntity<Resource> generatePdfResponse(Integer reviewId, String contentDisposition, String authorization) {
+    public ResponseEntity<Resource> generatePdfResponse(Integer reviewId, String contentDisposition) {
         try {
             String contractName = getContractNameUtils.getContractName(reviewId);
-            byte[] pdfBytes = generateReviewReport(reviewId, contractName, authorization);
+            byte[] pdfBytes = generateReviewReport(reviewId, contractName);
 
             ByteArrayInputStream bis = new ByteArrayInputStream(pdfBytes);
             Resource resource = new InputStreamResource(bis);
@@ -529,7 +536,7 @@ public class ReviewServiceImpl implements ReviewService {
      * 同步生成审查报告PDF
      */
     @Override
-    public byte[] generateReviewReport(Integer reviewId, String contractName, String authorization) {
+    public byte[] generateReviewReport(Integer reviewId, String contractName) {
         try {
             log.info("开始生成审查报告 PDF, reviewId: {}", reviewId);
 
@@ -551,7 +558,7 @@ public class ReviewServiceImpl implements ReviewService {
             // 如果缓存中没有，尝试从 FastAPI 获取
             if (reviewResult == null) {
                 FastApiResult<com.example.contractreview.model.vo.fastapi.ReviewResultVO> fastApiResult =
-                        fastApiClient.getReviewResult(reviewId, authorization);
+                        fastApiClient.getReviewResult(reviewId, AuthContext.getAuthorization());
 
                 if (fastApiResult == null || !fastApiResult.isSuccess() || fastApiResult.getData() == null) {
                     log.error("获取审查结果失败，无法生成 PDF, reviewId: {}", reviewId);
@@ -633,13 +640,18 @@ public class ReviewServiceImpl implements ReviewService {
         if (level == null) {
             return Integer.MAX_VALUE;
         }
-        return switch (level.toLowerCase()) {
-            case "high" -> 0;
-            case "medium" -> 1;
-            case "low" -> 2;
-            case "none" -> 3;
-            default -> Integer.MAX_VALUE;
-        };
+        switch (level.toLowerCase()) {
+            case "high":
+                return 0;
+            case "medium":
+                return 1;
+            case "low":
+                return 2;
+            case "none":
+                return 3;
+            default:
+                return Integer.MAX_VALUE;
+        }
     }
 
     /**
@@ -649,12 +661,12 @@ public class ReviewServiceImpl implements ReviewService {
      * @return 最新审查记录
      */
     @Override
-    public Result<LatestReviewVO> getLatestReviewByContractId(String authorization, Integer contractId) {
+    public Result<LatestReviewVO> getLatestReviewByContractId(Integer contractId) {
         try {
             log.info("获取合同最新审查记录, contractId: {}", contractId);
 
             // 从token中获取用户ID
-            Integer userId = tokenUtils.getUserId(authorization);
+            Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
             if (userId == null) {
                 return Result.error(401, "用户未登录或登录已过期");
             }
@@ -688,7 +700,7 @@ public class ReviewServiceImpl implements ReviewService {
      * @return 报告预览数据
      */
     @Override
-    public Result<ReportPreviewVO> getReportPreview(String authorization, Integer reviewId) {
+    public Result<ReportPreviewVO> getReportPreview(Integer reviewId) {
         try {
             log.info("获取报告预览数据, reviewId: {}", reviewId);
             ReviewResultVO cachedResult = getCachedReviewResult(reviewId);
@@ -696,7 +708,7 @@ public class ReviewServiceImpl implements ReviewService {
                 ReportPreviewVO previewVO = convertToReportPreviewVO(reviewId, cachedResult);
                 return Result.success(previewVO);
             }
-            Integer userId = tokenUtils.getUserId(authorization);
+            Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
             if (userId == null) {
                 return Result.error(401, "用户未登录或登录已过期");
             }

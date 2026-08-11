@@ -9,14 +9,14 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface UserService {
     // 更新用户信息
-    Result<String> updateProfile(String authorization, UpdateUserDTO updateUserDTO);
+    Result<String> updateProfile(UpdateUserDTO updateUserDTO);
 
     // 更新头像
-    Result<AvatarVO> uploadAvatar(String authorization, MultipartFile file);
+    Result<AvatarVO> uploadAvatar(MultipartFile file);
 
     // 获取通知设置
-    Result<GetNotificationSettings> getNotificationSettings(String authorization) throws JsonProcessingException;
+    Result<GetNotificationSettings> getNotificationSettings() throws JsonProcessingException;
 
     // 更新通知设置
-    Result<String> updateNotificationSettings(String authorization, GetNotificationSettings getNotificationSettings);
+    Result<String> updateNotificationSettings(GetNotificationSettings getNotificationSettings);
 }

@@ -1,7 +1,7 @@
 package com.example.contractreview.service;
 
 import com.example.contractreview.enums.NotificationType;
-import jakarta.mail.internet.MimeMessage;
+import javax.mail.internet.MimeMessage;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,7 +11,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import jakarta.annotation.Resource;
+import javax.annotation.Resource;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -40,12 +40,21 @@ public class AsyncMailService {
      */
     @Async("verifyCodeExecutor")
     public void sendVerifyCodeMailAsync(String to, String code, String type, Integer expire) {
-        String typeName = switch (type) {
-            case "register" -> "注册";
-            case "login" -> "登录";
-            case "resetPassword" -> "忘记密码";
-            default -> "验证";
-        };
+        String typeName;
+        switch (type) {
+            case "register":
+                typeName = "注册";
+                break;
+            case "login":
+                typeName = "登录";
+                break;
+            case "resetPassword":
+                typeName = "忘记密码";
+                break;
+            default:
+                typeName = "验证";
+                break;
+        }
         long startTime = System.currentTimeMillis();
         try {
             MimeMessage mimeMessage = javaMailSender.createMimeMessage();
@@ -129,20 +138,21 @@ public class AsyncMailService {
         String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 
         String headerColor;
-        String icon = switch (type) {
-            case REVIEW_COMPLETE -> {
+        String icon;
+        switch (type) {
+            case REVIEW_COMPLETE:
                 headerColor = "#67C23A";
-                yield "✓";
-            }
-            case HIGH_RISK_WARNING -> {
+                icon = "✓";
+                break;
+            case HIGH_RISK_WARNING:
                 headerColor = "#E6A23C";
-                yield "⚠";
-            }
-            default -> {
+                icon = "⚠";
+                break;
+            default:
                 headerColor = "#409EFF";
-                yield "@";
-            }
-        };
+                icon = "@";
+                break;
+        }
 
         return String.format(
                 "<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;\">" +

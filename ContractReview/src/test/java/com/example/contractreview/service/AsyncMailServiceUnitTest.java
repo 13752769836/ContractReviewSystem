@@ -1,7 +1,7 @@
 package com.example.contractreview.service;
 
 import com.example.contractreview.enums.NotificationType;
-import jakarta.mail.internet.MimeMessage;
+import javax.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -12,7 +12,7 @@ import com.example.contractreview.model.vo.RegisterVO;
 import com.example.contractreview.model.vo.UserVO;
 import com.example.contractreview.model.vo.AuthVOPackage.SendCodeVO;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 
 public interface AuthService {
     // 用户注册
@@ -28,16 +28,16 @@ public interface AuthService {
     Result<LoginVO> login(LoginDTO loginDTO);
 
     // 退出登录
-    Result<Void> logout(String token);
+    Result<Void> logout();
 
     // 获取用户信息
     Result<UserVO> getUserInfo(Integer userId) throws JsonProcessingException;
 
     // 修改密码
-    Result<String> changePassword(String authorization, @Valid ChangePasswordDTO changePasswordDTO) throws JsonProcessingException;
+    Result<String> changePassword(@Valid ChangePasswordDTO changePasswordDTO) throws JsonProcessingException;
 
     // 刷新Token
-    Result<LoginVO> refreshToken(String authorization);
+    Result<LoginVO> refreshToken();
 
     // 重置密码（忘记密码）
     Result<String> resetPassword(ResetPasswordDTO resetPasswordDTO);

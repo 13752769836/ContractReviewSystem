@@ -27,7 +27,7 @@ import com.example.contractreview.utils.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -281,14 +281,21 @@ public class AuthServiceImpl implements AuthService {
         String code = loginDTO.getCode();
 
         User user;
+        if (loginType == null) {
+            return Result.error("不支持的登录类型");
+        }
         switch (loginType) {
-            case "account" ->
-                    user = handleAccountLogin(username, frontendEncryptedPassword, code, loginDTO.getCaptchaId());
-            case "phone" -> user = handlePhoneLogin(username, code);
-            case "email" -> user = handleEmailLogin(username, code);
-            case null, default -> {
+            case "account":
+                user = handleAccountLogin(username, frontendEncryptedPassword, code, loginDTO.getCaptchaId());
+                break;
+            case "phone":
+                user = handlePhoneLogin(username, code);
+                break;
+            case "email":
+                user = handleEmailLogin(username, code);
+                break;
+            default:
                 return Result.error("不支持的登录类型");
-            }
         }
 
         if (user == null) {
@@ -479,10 +486,10 @@ public class AuthServiceImpl implements AuthService {
      * 将token加入黑名单，使其失效
      */
     @Override
-    public Result<Void> logout(String authorization) {
+    public Result<Void> logout() {
         try {
             // 提取纯token（去掉Bearer前缀）
-            String token = tokenUtils.extractToken(authorization);
+            String token = tokenUtils.extractToken(AuthContext.getAuthorization());
 
             // 解析token获取过期时间和用户信息
             Long remainingTime = jwtUtils.getRemainingTime(token);
@@ -549,9 +556,9 @@ public class AuthServiceImpl implements AuthService {
 
     // 修改密码
     @Override
-    public Result<String> changePassword(String authorization, @Valid ChangePasswordDTO changePasswordDTO) throws JsonProcessingException {
+    public Result<String> changePassword(@Valid ChangePasswordDTO changePasswordDTO) throws JsonProcessingException {
         // 获取用户id
-        Integer userId = tokenUtils.getUserId(authorization);
+        Integer userId = tokenUtils.getUserId(AuthContext.getAuthorization());
         if (userId != null) {
             User user = authMapper.selectById(userId);
             if (!user.getPassword().equals(MD5Utils.md5(changePasswordDTO.getOldPassword()))){
@@ -570,8 +577,8 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public Result<LoginVO> refreshToken(String authorization) {
-        String pureToken = tokenUtils.extractToken(authorization);
+    public Result<LoginVO> refreshToken() {
+        String pureToken = tokenUtils.extractToken(AuthContext.getAuthorization());
 
         if (tokenUtils.isTokenBlacklisted(pureToken)) {
             return Result.error(ResultCode.TOKEN_EXPIRED_OR_INVALID);

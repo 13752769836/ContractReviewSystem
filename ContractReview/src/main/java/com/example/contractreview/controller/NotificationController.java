@@ -2,6 +2,7 @@ package com.example.contractreview.controller;
 
 import com.example.contractreview.common.Result;
 import com.example.contractreview.sse.SseEmitterManager;
+import com.example.contractreview.utils.AuthContext;
 import com.example.contractreview.utils.TokenUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,8 +52,8 @@ public class NotificationController {
      */
     @GetMapping("/connection-status")
     @Operation(summary = "检查SSE连接状态")
-    public Result<Boolean> checkConnectionStatus(@RequestHeader("Authorization") String authorization) {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public Result<Boolean> checkConnectionStatus() {
+        Integer userId = AuthContext.getUserId();
         boolean connected = sseEmitterManager.isConnected(Long.valueOf(userId));
         return Result.success(connected);
     }

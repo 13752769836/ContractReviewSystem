@@ -7,11 +7,11 @@ import java.util.Map;
 public interface SystemConfigService {
 
     // 获取存储路径配置
-    Result<Map<String, String>> getStorageConfig(String authorization);
+    Result<Map<String, String>> getStorageConfig();
 
     // 保存存储路径配置
-    Result<Void> saveStorageConfig(String authorization, Map<String, String> config);
+    Result<Void> saveStorageConfig(Map<String, String> config);
 
     // 验证路径
-    Result<Boolean> validatePath(String authorization,String path);
+    Result<Boolean> validatePath(String path);
 }

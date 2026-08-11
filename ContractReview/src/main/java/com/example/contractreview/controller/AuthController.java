@@ -8,11 +8,11 @@ import com.example.contractreview.model.vo.LoginVO;
 import com.example.contractreview.model.vo.RegisterVO;
 import com.example.contractreview.model.vo.UserVO;
 import com.example.contractreview.service.AuthService;
-import com.example.contractreview.utils.TokenUtils;
+import com.example.contractreview.utils.AuthContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
-    private final TokenUtils tokenUtils;
 
     /**
      * 用户注册
@@ -68,8 +67,8 @@ public class AuthController {
      */
     @PostMapping("/logout")
     @Operation(summary = "退出登录")
-    public Result<Void> logout(@RequestHeader("Authorization") String authorization) {
-        return authService.logout(authorization);
+    public Result<Void> logout() {
+        return authService.logout();
     }
 
     /**
@@ -77,8 +76,8 @@ public class AuthController {
      */
     @GetMapping("/user-info")
     @Operation(summary = "获取用户信息")
-    public Result<UserVO> getUserInfo(@RequestHeader("Authorization") String authorization) throws JsonProcessingException {
-        Integer userId = tokenUtils.getUserId(authorization);
+    public Result<UserVO> getUserInfo() throws JsonProcessingException {
+        Integer userId = AuthContext.getUserId();
         return authService.getUserInfo(userId);
     }
 
@@ -87,9 +86,8 @@ public class AuthController {
      */
     @PostMapping("/change-password")
     @Operation(summary = "修改密码")
-    public Result<String> changePassword(@RequestHeader("Authorization") String authorization,
-                                         @RequestBody @Valid ChangePasswordDTO changePasswordDTO) throws JsonProcessingException {
-        return authService.changePassword(authorization, changePasswordDTO);
+    public Result<String> changePassword(@RequestBody @Valid ChangePasswordDTO changePasswordDTO) throws JsonProcessingException {
+        return authService.changePassword(changePasswordDTO);
     }
 
     /**
@@ -97,8 +95,8 @@ public class AuthController {
      */
     @PostMapping("/refresh-token")
     @Operation(summary = "刷新Token")
-    public Result<LoginVO> refreshToken(@RequestHeader("Authorization") String authorization) {
-        return authService.refreshToken(authorization);
+    public Result<LoginVO> refreshToken() {
+        return authService.refreshToken();
     }
 
     /**

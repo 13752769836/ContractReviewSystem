@@ -3,7 +3,7 @@ package com.example.contractreview.utils;
 import com.example.contractreview.enums.NotificationType;
 import com.example.contractreview.service.AsyncMailService;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
